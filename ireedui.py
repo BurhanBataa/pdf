@@ -1,4 +1,5 @@
 
+from builtins import print
 import sys
 import asyncio
 import time
@@ -409,7 +410,7 @@ async def main(replacement_values):
         )
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False)
+        browser = await p.chromium.launch(headless=True)
 
         context = await browser.new_context(
             accept_downloads=True
