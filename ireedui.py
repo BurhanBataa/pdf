@@ -5,6 +5,7 @@ import asyncio
 import time
 import json
 from pathlib import Path
+import shlex
 from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError
 
 if sys.stdout.encoding.lower().replace("-", "") != "utf8":
@@ -52,7 +53,7 @@ def get_output_filename(replacement_values, reserved_names):
     if len(replacement_values) < 6:
         raise ValueError("At least 6 replacement values are required")
 
-    filename_value = replacement_values[5]
+    filename_value = "".join(replacement_values[5].split())
 
     if len(filename_value) <= FILENAME_REMOVE_FIRST:
         raise ValueError(
@@ -472,11 +473,25 @@ def run():
         print(f"\nFIND / REPLACE: {total} values")
         print("=" * 45)
 
-        for i, find_value in enumerate(FIND_VALUES, 1):
-            print(f"\n[{i}/{total}] FIND: {find_value}")
+        print(f"\n[1/6] FIND: {FIND_VALUES[1]}    [2/6] FIND: {FIND_VALUES[0]}")
+        values = shlex.split(input("REPLACE WITH: "))
+        replacement_values.extend([
+            values[1] if len(values) > 1 else "",
+            values[0] if len(values) > 0 else ""
+        ])
 
-            value = input("REPLACE WITH: ")
-            replacement_values.append(value)
+        print(f"\n[3/6] FIND: {FIND_VALUES[3]}    [4/6] FIND: {FIND_VALUES[2]}")
+        values = shlex.split(input("REPLACE WITH: "))
+        replacement_values.extend([
+            values[1] if len(values) > 1 else "",
+            values[0] if len(values) > 0 else ""
+        ])
+
+        print(f"\n[5/6] FIND: {FIND_VALUES[4]}")
+        replacement_values.append(input("REPLACE WITH: "))
+
+        print(f"\n[6/6] FIND: {FIND_VALUES[5]}")
+        replacement_values.append(input("REPLACE WITH: "))
 
         print("\n" + "=" * 45)
         print("REPLACEMENT SUMMARY")
@@ -501,6 +516,7 @@ def run():
     else:
         replacement_values = sys.argv[1:]
 
+    replacement_values[5] = "".join(replacement_values[5].split())
     if len(replacement_values) != len(FIND_VALUES):
         print(
             f"ERROR: Expected {len(FIND_VALUES)} replacement values, "
