@@ -41,6 +41,22 @@ DOWNLOAD_EVENT_WAIT_MS = 1200
 POLL_MS = 100
 
 
+def transliterate_mn(text):
+    mapping = {
+        "а": "a", "б": "b", "в": "v", "г": "g",
+        "д": "d", "е": "e", "ё": "yo", "ж": "j",
+        "з": "z", "и": "i", "й": "i", "к": "k",
+        "л": "l", "м": "m", "н": "n", "о": "o",
+        "ө": "o", "п": "p", "р": "r", "с": "s",
+        "т": "t", "у": "u", "ү": "u", "ф": "f",
+        "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh",
+        "щ": "shch", "ъ": "", "ы": "y", "ь": "",
+        "э": "e", "ю": "yu", "я": "ya"
+    }
+
+    return "".join(mapping.get(c, c) for c in text.lower())
+
+
 def valid_pdf(path):
     if not path.is_file() or path.stat().st_size == 0:
         return False
@@ -61,7 +77,6 @@ def get_output_filename(replacement_values, reserved_names):
         )
 
     remaining_value = filename_value[FILENAME_REMOVE_FIRST:]
-
     base_name = FILENAME_PREFIX + remaining_value
     counter = 0
 
@@ -225,10 +240,8 @@ async def download_pdf(page, pdf_path, output_filename):
 
             while time.monotonic() < deadline:
 
-                # Download event ирсэн бол шууд хадгална
                 if download_task.done():
                     download = await download_task
-
                     failure = await download.failure()
 
                     if failure:
@@ -249,7 +262,6 @@ async def download_pdf(page, pdf_path, output_filename):
                 if "preparing" in text or disabled:
                     saw_preparing = True
 
-                # Preparing -> Download болсон бол event шалгана
                 if saw_preparing and "preparing" not in text and not disabled:
 
                     print(
@@ -324,7 +336,6 @@ async def process_tab(page, pdf_path, replace_values, output_filename):
     try:
         output_path = OUTPUT_DIR / output_filename
 
-        # Зөвхөн өөрт оноогдсон нэртэй файлыг шалгана
         if valid_pdf(output_path):
             print(
                 "Already completed:",
@@ -384,7 +395,6 @@ async def main(replacement_values):
         )
         return
 
-    # PDF бүрт тусдаа нэр урьдчилан онооно
     reserved_names = set()
     output_names = {}
 
@@ -460,53 +470,54 @@ async def main(replacement_values):
 
 
 def run():
+
     if len(sys.argv) == 2 and sys.argv[1] == "--list-values":
         print(
             json.dumps(FIND_VALUES, ensure_ascii=False)
         )
         return
-
+    
     if len(sys.argv) == 2 and sys.argv[1] == "--interactive":
-        replacement_values = []
-        total = len(FIND_VALUES)
 
-        print(f"\nFIND / REPLACE: {total} values")
+        replacement_values = [""] * 6
+
+        print("\nFIND / REPLACE: 6 values")
         print("=" * 45)
 
-        print(f"\n[1/6] FIND: {FIND_VALUES[1]}    [2/6] FIND: {FIND_VALUES[0]}")
+        # VALUE6
+        print(f"\n[1/3] FIND: {FIND_VALUES[5]}")
+        replacement_values[5] = input("REPLACE WITH: ")
+
+        # VALUE2 + VALUE1 (хамт нэг input)
+        print(
+            f"\n[2/3] FIND: {FIND_VALUES[1]}    "
+            f"[3/3] FIND: {FIND_VALUES[0]}"
+        )
+
         values = shlex.split(input("REPLACE WITH: "))
-        replacement_values.extend([
-            values[1] if len(values) > 1 else "",
-            values[0] if len(values) > 0 else ""
-        ])
 
-        print(f"\n[3/6] FIND: {FIND_VALUES[3]}    [4/6] FIND: {FIND_VALUES[2]}")
-        values = shlex.split(input("REPLACE WITH: "))
-        replacement_values.extend([
-            values[1] if len(values) > 1 else "",
-            values[0] if len(values) > 0 else ""
-        ])
+        replacement_values[1] = values[0] if len(values) > 0 else ""
+        replacement_values[0] = values[1] if len(values) > 1 else ""
 
-        print(f"\n[5/6] FIND: {FIND_VALUES[4]}")
-        replacement_values.append(input("REPLACE WITH: "))
-
-        print(f"\n[6/6] FIND: {FIND_VALUES[5]}")
-        replacement_values.append(input("REPLACE WITH: "))
+        # Автомат хөрвүүлэлт
+        replacement_values[2] = transliterate_mn(replacement_values[0])
+        replacement_values[3] = transliterate_mn(replacement_values[1])
+        replacement_values[4] = replacement_values[2][:1]
 
         print("\n" + "=" * 45)
         print("REPLACEMENT SUMMARY")
 
-        for find_value, replace_value in zip(
-            FIND_VALUES,
-            replacement_values
+        for i, (find_value, replace_value) in enumerate(
+            zip(FIND_VALUES, replacement_values), 1
         ):
             print(
-                f"{find_value} -> {replace_value or '[SKIP]'}"
+                f"value{i}: {find_value} -> {replace_value or '[SKIP]'}"
             )
 
         print("=" * 45)
 
     elif len(sys.argv) == 3 and sys.argv[1] == "--values-file":
+
         replacement_values = json.loads(
             Path(sys.argv[2]).read_text(
                 encoding="utf-8-sig"
@@ -516,13 +527,20 @@ def run():
     else:
         replacement_values = sys.argv[1:]
 
-    replacement_values[5] = "".join(replacement_values[5].split())
     if len(replacement_values) != len(FIND_VALUES):
         print(
             f"ERROR: Expected {len(FIND_VALUES)} replacement values, "
             f"got {len(replacement_values)}"
         )
         sys.exit(1)
+
+    # value6-ийн зайг арилгах
+    replacement_values[5] = "".join(replacement_values[5].split())
+
+    # Автомат утгууд
+    replacement_values[2] = transliterate_mn(replacement_values[0])
+    replacement_values[3] = transliterate_mn(replacement_values[1])
+    replacement_values[4] = replacement_values[3][:1]
 
     start_time = time.perf_counter()
 
