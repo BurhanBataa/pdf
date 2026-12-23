@@ -1,4 +1,5 @@
-
+import winsound
+import ctypes
 from builtins import print
 import sys
 import asyncio
@@ -12,6 +13,31 @@ if sys.stdout.encoding.lower().replace("-", "") != "utf8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 BASE_DIR = Path(__file__).resolve().parent
+
+def play_notification():
+    sound_path = BASE_DIR / "notif.wav"
+
+    try:
+        if sound_path.is_file():
+            winsound.PlaySound(
+                str(sound_path),
+                winsound.SND_FILENAME
+            )
+        else:
+            print("WARNING: notif.wav not found!", flush=True)
+
+    except Exception as e:
+        print("SOUND ERROR:", e, flush=True)
+
+    finally:
+        ctypes.windll.user32.MessageBoxW(
+            0,
+            "All PDF processing has been completed!\n\n"
+            "Please check your output folder.",
+            "PDF PROCESS COMPLETED",
+            0x40
+        )
+
 INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
 OUTPUT_DIR.mkdir(exist_ok=True)
@@ -44,14 +70,14 @@ POLL_MS = 100
 def transliterate_mn(text):
     mapping = {
         "а": "a", "б": "b", "в": "v", "г": "g",
-        "д": "d", "е": "e", "ё": "yo", "ж": "j",
+        "д": "d", "е": "e", "ё": "y", "ж": "j",
         "з": "z", "и": "i", "й": "i", "к": "k",
         "л": "l", "м": "m", "н": "n", "о": "o",
-        "ө": "o", "п": "p", "р": "r", "с": "s",
+        "ө": "u", "п": "p", "р": "r", "с": "s",
         "т": "t", "у": "u", "ү": "u", "ф": "f",
-        "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh",
-        "щ": "shch", "ъ": "", "ы": "y", "ь": "",
-        "э": "e", "ю": "yu", "я": "ya"
+        "х": "h", "ц": "ts", "ч": "ch", "ш": "sh",
+        "щ": "shch", "ъ": "", "ы": "ii", "ь": "",
+        "э": "e", "ю": "y", "я": "y"
     }
 
     return "".join(mapping.get(c, c) for c in text.lower())
@@ -559,6 +585,8 @@ def run():
         )
         print(f"TOTAL SECONDS: {elapsed}")
         print("==============================")
+
+        play_notification()
 
 
 if __name__ == "__main__":
