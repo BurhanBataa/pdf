@@ -14,18 +14,23 @@
         <header class="mast">
             <p class="kicker">Statement desk</p>
             <h1>PDF Replace</h1>
-            <p class="lede">Ажилтан бүр Google account-аараа нэвтэрнэ. Session 24 цаг үргэлжилнэ.</p>
         </header>
 
         {% if error %}
         <p class="form-error login-error">{{ error }}</p>
         {% endif %}
 
-        {% if google_ready %}
-        <a class="google-btn" href="/auth/google">Google-ээр нэвтрэх</a>
-        {% else %}
-        <p class="form-error login-error">GOOGLE_CLIENT_ID болон GOOGLE_CLIENT_SECRET тохируулаагүй байна.</p>
-        {% endif %}
+        <form class="login-form" method="post" action="/login" autocomplete="on">
+            <label class="login-field">
+                Имэйл
+                <input type="email" name="email" value="{{ email or '' }}" required>
+            </label>
+            <label class="login-field">
+                Нууц үг
+                <input type="password" name="password" required>
+            </label>
+            <button type="submit">Нэвтрэх</button>
+        </form>
     </main>
 </body>
 </html>

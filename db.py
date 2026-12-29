@@ -3,6 +3,7 @@ from contextlib import contextmanager
 
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 def database_url():
@@ -32,8 +33,9 @@ def init_db():
                 """
                 CREATE TABLE IF NOT EXISTS users (
                     id SERIAL PRIMARY KEY,
-                    google_id TEXT UNIQUE NOT NULL,
+                    google_id TEXT UNIQUE,
                     email TEXT UNIQUE NOT NULL,
+                    password_hash TEXT,
                     name TEXT,
                     picture TEXT,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -41,25 +43,73 @@ def init_db():
                 )
                 """
             )
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT")
+            cur.execute("ALTER TABLE users ALTER COLUMN google_id DROP NOT NULL")
 
 
-def upsert_user(google_id, email, name, picture):
+def create_employee(email, password, name=None):
+    email = email.strip().lower()
+    password_hash = generate_password_hash(password)
+
     with get_conn() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
-                INSERT INTO users (google_id, email, name, picture, last_login_at)
-                VALUES (%s, %s, %s, %s, NOW())
-                ON CONFLICT (google_id) DO UPDATE SET
-                    email = EXCLUDED.email,
-                    name = EXCLUDED.name,
-                    picture = EXCLUDED.picture,
-                    last_login_at = NOW()
+                INSERT INTO users (email, password_hash, name)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (email) DO UPDATE SET
+                    password_hash = EXCLUDED.password_hash,
+                    name = COALESCE(EXCLUDED.name, users.name)
                 RETURNING id, google_id, email, name, picture
                 """,
-                (google_id, email, name, picture)
+                (email, password_hash, name or email)
             )
             return dict(cur.fetchone())
+
+
+def authenticate_employee(email, password):
+    email = (email or "").strip().lower()
+
+    with get_conn() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT id, google_id, email, password_hash, name, picture
+                FROM users
+                WHERE email = %s
+                """,
+                (email,)
+            )
+            row = cur.fetchone()
+
+    if not row or not row.get("password_hash"):
+        return None
+
+    if not check_password_hash(row["password_hash"], password or ""):
+        return None
+
+    user = dict(row)
+    user.pop("password_hash", None)
+    return user
+
+
+def bind_google_account(user_id, google_id, name, picture):
+    with get_conn() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                UPDATE users
+                SET google_id = %s,
+                    name = COALESCE(%s, name),
+                    picture = %s,
+                    last_login_at = NOW()
+                WHERE id = %s
+                RETURNING id, google_id, email, name, picture
+                """,
+                (google_id, name, picture, user_id)
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
 
 
 def get_user(user_id):
@@ -72,6 +122,21 @@ def get_user(user_id):
                 WHERE id = %s
                 """,
                 (user_id,)
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+
+def get_user_by_email(email):
+    with get_conn() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT id, google_id, email, name, picture
+                FROM users
+                WHERE email = %s
+                """,
+                ((email or "").strip().lower(),)
             )
             row = cur.fetchone()
             return dict(row) if row else None

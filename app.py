@@ -77,13 +77,6 @@ jobs_lock = threading.Lock()
 jobs = {}
 
 
-def allowed_emails():
-    raw = os.environ.get("ALLOWED_EMAILS", "").strip()
-    if not raw:
-        return None
-    return {item.strip().lower() for item in raw.split(",") if item.strip()}
-
-
 def current_user():
     user_id = session.get("user_id")
     if not user_id:
@@ -238,25 +231,71 @@ def run_website_job(user_id, value6, names_line, work_dir):
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-@app.get("/login")
+def pending_employee():
+    user_id = session.get("pending_user_id")
+    started_at = session.get("pending_started_at")
+
+    if not user_id or not started_at:
+        return None
+
+    if time.time() - float(started_at) > 600:
+        session.pop("pending_user_id", None)
+        session.pop("pending_started_at", None)
+        return None
+
+    return db.get_user(user_id)
+
+
+@app.route("/login", methods=["GET", "POST"])
 def login():
     if current_user():
         return redirect(url_for("index"))
-    return render_template(
-        "login.html",
-        google_ready=bool(
-            os.environ.get("GOOGLE_CLIENT_ID")
-            and os.environ.get("GOOGLE_CLIENT_SECRET")
+
+    if request.method == "GET":
+        return render_template("login.html")
+
+    email = (request.form.get("email") or "").strip()
+    password = request.form.get("password") or ""
+
+    if not email or not password:
+        return render_template(
+            "login.html",
+            email=email,
+            error="Имэйл болон нууц үгээ оруулна уу."
         )
-    )
+
+    try:
+        user = db.authenticate_employee(email, password)
+    except Exception:
+        return render_template(
+            "login.html",
+            email=email,
+            error="Database холболт амжилтгүй."
+        )
+
+    if not user:
+        return render_template(
+            "login.html",
+            email=email,
+            error="Имэйл эсвэл нууц үг буруу."
+        )
+
+    session.clear()
+    session["pending_user_id"] = user["id"]
+    session["pending_started_at"] = time.time()
+    return redirect(url_for("auth_google"))
 
 
 @app.get("/auth/google")
 def auth_google():
+    employee = pending_employee()
+    if not employee:
+        return redirect(url_for("login"))
+
     if not os.environ.get("GOOGLE_CLIENT_ID") or not os.environ.get("GOOGLE_CLIENT_SECRET"):
         return render_template(
             "login.html",
-            google_ready=False,
+            email=employee["email"],
             error="Google auth тохиргоо дутуу байна."
         )
 
@@ -266,6 +305,10 @@ def auth_google():
 
 @app.get("/auth/callback")
 def auth_callback():
+    employee = pending_employee()
+    if not employee:
+        return redirect(url_for("login"))
+
     token = oauth.google.authorize_access_token()
     info = token.get("userinfo") or {}
     email = (info.get("email") or "").strip().lower()
@@ -274,22 +317,21 @@ def auth_callback():
     if not email or not google_id:
         return render_template(
             "login.html",
-            google_ready=True,
+            email=employee["email"],
             error="Google account мэдээлэл уншигдсангүй."
         )
 
-    allowed = allowed_emails()
-    if allowed is not None and email not in allowed:
+    if email != employee["email"].lower():
+        session.clear()
         return render_template(
             "login.html",
-            google_ready=True,
-            error="Энэ Google account-д эрх байхгүй."
+            error="Google account имэйл ажилтны имэйлтэй таарахгүй байна."
         )
 
-    user = db.upsert_user(
+    user = db.bind_google_account(
+        employee["id"],
         google_id,
-        email,
-        info.get("name") or email,
+        info.get("name") or employee["name"],
         info.get("picture")
     )
 
