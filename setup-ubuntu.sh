@@ -11,7 +11,8 @@ fi
 
 echo "Installing Ubuntu packages..."
 $SUDO apt-get update
-$SUDO apt-get install -y python3 python3-venv python3-pip libatomic1
+$SUDO apt-get install -y python3 python3-venv python3-pip libatomic1 nodejs npm
+$SUDO npm install -g pm2
 
 echo "Creating virtual environment..."
 python3 -m venv .venv
@@ -22,12 +23,12 @@ echo "Installing Playwright Chromium and Linux libraries..."
 $SUDO .venv/bin/playwright install-deps chromium
 .venv/bin/playwright install chromium
 
-chmod +x ireedui.sh ireedui.py setup-ubuntu.sh run-web.sh app.py
+chmod +x ireedui.sh ireedui.py setup-ubuntu.sh run-web.sh start-pm2.sh app.py
 
 mkdir -p input output
 
 echo
 echo "Setup finished."
-echo "Run website: ./run-web.sh"
-echo "Then open:   http://SERVER_IP:8080"
+echo "Start website with PM2: ./start-pm2.sh"
+echo "Then open: http://pdf.minihouse.mn"
 echo "CLI still works: ./ireedui.sh"

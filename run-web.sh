@@ -16,5 +16,5 @@ else
     exit 1
 fi
 
-echo "Open http://SERVER_IP:8080"
+echo "Open http://pdf.minihouse.mn"
 exec "$PYTHON" app.py
