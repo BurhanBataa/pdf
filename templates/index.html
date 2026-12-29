@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PDF Replace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=Fragment+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+    <main class="sheet">
+        <header class="mast">
+            <p class="kicker">Statement desk</p>
+            <h1>PDF Replace</h1>
+            <p class="lede">Windows дээр CMD-д бичдэг хоёр мөрөө энд оруулна. Дууссаны дараа output хавтасны PDF-үүд татахад бэлэн болно.</p>
+            <p class="stock" id="stock">input хавтсыг шалгаж байна…</p>
+        </header>
+
+        <form id="job-form" class="slip" autocomplete="off">
+            <label class="field">
+                <span class="step">1</span>
+                <span class="label-text">
+                    Value6
+                    <small id="find-value6">FIND</small>
+                </span>
+                <input
+                    id="value6"
+                    name="value6"
+                    type="text"
+                    inputmode="text"
+                    spellcheck="false"
+                    placeholder="Дунд нь зайтай байсан ч залгана"
+                    required
+                >
+            </label>
+
+            <label class="field">
+                <span class="step">2</span>
+                <span class="label-text">
+                    Нэр
+                    <small id="find-names">Value2 дараа нь Value1</small>
+                </span>
+                <input
+                    id="names"
+                    name="names"
+                    type="text"
+                    spellcheck="false"
+                    placeholder="Эхлээд value2, дараа нь value1"
+                    required
+                >
+            </label>
+
+            <p class="form-error" id="form-error" hidden></p>
+
+            <button type="submit" id="start-btn">Боловсруулж эхлэх</button>
+        </form>
+
+        <section class="progress" id="progress" hidden>
+            <div class="progress-head">
+                <h2 id="progress-title">Ажиллаж байна</h2>
+                <p id="progress-meta" class="tabular"></p>
+            </div>
+            <pre id="log" class="log" aria-live="polite"></pre>
+        </section>
+
+        <section class="tray" id="tray" hidden>
+            <div class="tray-head">
+                <h2>Татахад бэлэн</h2>
+                <a class="zip" id="download-all" href="/download-all">Бүгдийг ZIP-ээр татах</a>
+            </div>
+            <ul id="file-list" class="file-list"></ul>
+        </section>
+    </main>
+    <script src="/static/app.js"></script>
+</body>
+</html>

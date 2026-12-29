@@ -22,11 +22,12 @@ echo "Installing Playwright Chromium and Linux libraries..."
 $SUDO .venv/bin/playwright install-deps chromium
 .venv/bin/playwright install chromium
 
-chmod +x ireedui.sh ireedui.py setup-ubuntu.sh
+chmod +x ireedui.sh ireedui.py setup-ubuntu.sh run-web.sh app.py
 
 mkdir -p input output
 
 echo
 echo "Setup finished."
-echo "Run: ./ireedui.sh"
-echo "Or:  ./ireedui.sh --values-file values.json"
+echo "Run website: ./run-web.sh"
+echo "Then open:   http://SERVER_IP:8080"
+echo "CLI still works: ./ireedui.sh"

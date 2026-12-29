@@ -77,6 +77,47 @@ def transliterate_mn(text):
     return "".join(mapping.get(c, c) for c in text.lower())
 
 
+def parse_interactive_inputs(value6, names_line):
+    replacement_values = [""] * 6
+    replacement_values[5] = value6 or ""
+
+    values = shlex.split(names_line or "")
+    replacement_values[1] = values[0] if len(values) > 0 else ""
+    replacement_values[0] = values[1] if len(values) > 1 else ""
+
+    return finalize_replacement_values(replacement_values)
+
+
+def finalize_replacement_values(replacement_values):
+    values = list(replacement_values)
+
+    if len(values) != len(FIND_VALUES):
+        raise ValueError(
+            f"Expected {len(FIND_VALUES)} replacement values, got {len(values)}"
+        )
+
+    values[5] = "".join(values[5].split())
+    values[2] = transliterate_mn(values[0])
+    values[3] = transliterate_mn(values[1])
+    values[4] = values[3][:1]
+    return values
+
+
+def list_input_pdfs():
+    return sorted(INPUT_DIR.glob("*.pdf"))
+
+
+def list_output_pdfs():
+    return sorted(
+        path for path in OUTPUT_DIR.glob("*.pdf") if valid_pdf(path)
+    )
+
+
+def clear_output_pdfs():
+    for path in OUTPUT_DIR.glob("*.pdf"):
+        path.unlink(missing_ok=True)
+
+
 def valid_pdf(path):
     if not path.is_file() or path.stat().st_size == 0:
         return False
@@ -406,14 +447,21 @@ replace_values_on_page = replace_values
 
 
 async def main(replacement_values):
-    pdf_files = sorted(INPUT_DIR.glob("*.pdf"))
+    pdf_files = list_input_pdfs()
 
     if not pdf_files:
         print(
             "ERROR: No PDF files found in input folder!",
             flush=True
         )
-        return
+        return {
+            "ok": False,
+            "error": "No PDF files found in input folder!",
+            "total": 0,
+            "success": 0,
+            "failed": [],
+            "outputs": [path.name for path in list_output_pdfs()]
+        }
 
     reserved_names = set()
     output_names = {}
@@ -427,7 +475,14 @@ async def main(replacement_values):
 
     except ValueError as e:
         print("ERROR:", e, flush=True)
-        return
+        return {
+            "ok": False,
+            "error": str(e),
+            "total": len(pdf_files),
+            "success": 0,
+            "failed": [path.name for path in pdf_files],
+            "outputs": [path.name for path in list_output_pdfs()]
+        }
 
     print(f"Found {len(pdf_files)} PDF files", flush=True)
     print(f"Find/Replace count: {len(FIND_VALUES)}", flush=True)
@@ -488,6 +543,30 @@ async def main(replacement_values):
 
         await browser.close()
 
+        outputs = [path.name for path in list_output_pdfs()]
+
+        return {
+            "ok": sum(successes) == len(pdf_files),
+            "error": None if sum(successes) == len(pdf_files) else "Some PDF files failed",
+            "total": len(pdf_files),
+            "success": sum(successes),
+            "failed": [
+                pdf_path.name
+                for pdf_path, success in zip(pdf_files, successes)
+                if not success
+            ],
+            "outputs": outputs
+        }
+
+
+def run_job(replacement_values, clear_output=False):
+    values = finalize_replacement_values(replacement_values)
+
+    if clear_output:
+        clear_output_pdfs()
+
+    return asyncio.run(main(values))
+
 
 def run():
 
@@ -499,14 +578,12 @@ def run():
     
     if len(sys.argv) == 2 and sys.argv[1] == "--interactive":
 
-        replacement_values = [""] * 6
-
         print("\nFIND / REPLACE: 6 values")
         print("=" * 45)
 
         # VALUE6
         print(f"\n[1/3] FIND: {FIND_VALUES[5]}")
-        replacement_values[5] = input("REPLACE WITH: ")
+        value6 = input("REPLACE WITH: ")
 
         # VALUE2 + VALUE1 (хамт нэг input)
         print(
@@ -514,15 +591,8 @@ def run():
             f"[3/3] FIND: {FIND_VALUES[0]}"
         )
 
-        values = shlex.split(input("REPLACE WITH: "))
-
-        replacement_values[1] = values[0] if len(values) > 0 else ""
-        replacement_values[0] = values[1] if len(values) > 1 else ""
-
-        # Автомат хөрвүүлэлт
-        replacement_values[2] = transliterate_mn(replacement_values[0])
-        replacement_values[3] = transliterate_mn(replacement_values[1])
-        replacement_values[4] = replacement_values[2][:1]
+        names_line = input("REPLACE WITH: ")
+        replacement_values = parse_interactive_inputs(value6, names_line)
 
         print("\n" + "=" * 45)
         print("REPLACEMENT SUMMARY")
@@ -547,20 +617,11 @@ def run():
     else:
         replacement_values = sys.argv[1:]
 
-    if len(replacement_values) != len(FIND_VALUES):
-        print(
-            f"ERROR: Expected {len(FIND_VALUES)} replacement values, "
-            f"got {len(replacement_values)}"
-        )
+    try:
+        replacement_values = finalize_replacement_values(replacement_values)
+    except ValueError as e:
+        print("ERROR:", e)
         sys.exit(1)
-
-    # value6-ийн зайг арилгах
-    replacement_values[5] = "".join(replacement_values[5].split())
-
-    # Автомат утгууд
-    replacement_values[2] = transliterate_mn(replacement_values[0])
-    replacement_values[3] = transliterate_mn(replacement_values[1])
-    replacement_values[4] = replacement_values[3][:1]
 
     start_time = time.perf_counter()
 
