@@ -12,11 +12,25 @@
 <body>
     <main class="sheet">
         <header class="mast">
-            <p class="kicker">Statement desk</p>
+            <div class="mast-top">
+                <p class="kicker">Statement desk</p>
+                <p class="user-chip">
+                    <span id="user-name">{{ user.name }}</span>
+                    <a href="/logout">Гарах</a>
+                </p>
+            </div>
             <h1>PDF Replace</h1>
-            <p class="lede">Windows дээр CMD-д бичдэг хоёр мөрөө энд оруулна. Дууссаны дараа output хавтасны PDF-үүд татахад бэлэн болно.</p>
+            <p class="lede">PDF-үүдээ нэг дор оруулаад, Value6 болон нэрээ бичнэ. Үүссэн файлууд зөвхөн танд харагдана.</p>
             <p class="stock" id="stock">input хавтсыг шалгаж байна…</p>
         </header>
+
+        <section class="upload">
+            <label class="upload-label" for="pdfs">PDF оруулах</label>
+            <input id="pdfs" name="pdfs" type="file" accept="application/pdf,.pdf" multiple>
+            <button type="button" id="upload-btn">Оруулах</button>
+            <p class="upload-note">Шинээр оруулахад өмнөх input PDF-үүд устана.</p>
+            <p class="form-error" id="upload-error" hidden></p>
+        </section>
 
         <form id="job-form" class="slip" autocomplete="off">
             <label class="field">
@@ -67,9 +81,13 @@
 
         <section class="tray" id="tray" hidden>
             <div class="tray-head">
-                <h2>Татахад бэлэн</h2>
-                <a class="zip" id="download-all" href="/download-all">Бүгдийг ZIP-ээр татах</a>
+                <h2>Таны PDF-үүд</h2>
+                <div class="tray-actions">
+                    <button type="button" class="download-all" id="download-all">Бүгдийг татах</button>
+                    <button type="button" class="clear-output" id="clear-output">Output clear</button>
+                </div>
             </div>
+            <p class="tray-note" id="tray-note">Browser олон файл татахыг асуувал Allow дарна.</p>
             <ul id="file-list" class="file-list"></ul>
         </section>
     </main>

@@ -103,18 +103,33 @@ def finalize_replacement_values(replacement_values):
     return values
 
 
-def list_input_pdfs():
-    return sorted(INPUT_DIR.glob("*.pdf"))
+def resolve_dir(path, default):
+    folder = Path(path) if path else default
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
-def list_output_pdfs():
+def list_input_pdfs(input_dir=None):
+    folder = resolve_dir(input_dir, INPUT_DIR)
+    return sorted(folder.glob("*.pdf"))
+
+
+def list_output_pdfs(output_dir=None):
+    folder = resolve_dir(output_dir, OUTPUT_DIR)
     return sorted(
-        path for path in OUTPUT_DIR.glob("*.pdf") if valid_pdf(path)
+        path for path in folder.glob("*.pdf") if valid_pdf(path)
     )
 
 
-def clear_output_pdfs():
-    for path in OUTPUT_DIR.glob("*.pdf"):
+def clear_output_pdfs(output_dir=None):
+    folder = resolve_dir(output_dir, OUTPUT_DIR)
+    for path in folder.glob("*.pdf"):
+        path.unlink(missing_ok=True)
+
+
+def clear_input_pdfs(input_dir=None):
+    folder = resolve_dir(input_dir, INPUT_DIR)
+    for path in folder.glob("*.pdf"):
         path.unlink(missing_ok=True)
 
 
@@ -139,7 +154,8 @@ def valid_pdf(path):
         return f.read(5) == b"%PDF-"
 
 
-def get_output_filename(replacement_values, reserved_names):
+def get_output_filename(replacement_values, reserved_names, output_dir=None):
+    output_dir = resolve_dir(output_dir, OUTPUT_DIR)
     if len(replacement_values) < 6:
         raise ValueError("At least 6 replacement values are required")
 
@@ -161,7 +177,7 @@ def get_output_filename(replacement_values, reserved_names):
             filename = f"{base_name}_{counter}.pdf"
 
         key = filename.lower()
-        output_path = OUTPUT_DIR / filename
+        output_path = output_dir / filename
 
         if key not in reserved_names and not output_path.exists():
             reserved_names.add(key)
@@ -274,8 +290,9 @@ async def replace_values(page, pdf_path, replace_values):
             continue
 
 
-async def download_pdf(page, pdf_path, output_filename):
-    save_path = OUTPUT_DIR / output_filename
+async def download_pdf(page, pdf_path, output_filename, output_dir=None):
+    output_dir = resolve_dir(output_dir, OUTPUT_DIR)
+    save_path = output_dir / output_filename
     button = page.locator("#downloadBtn")
 
     for attempt in range(1, MAX_DOWNLOAD_ATTEMPTS + 1):
@@ -406,9 +423,11 @@ async def download_pdf(page, pdf_path, output_filename):
     return False
 
 
-async def process_tab(page, pdf_path, replace_values, output_filename):
+async def process_tab(page, pdf_path, replace_values, output_filename, output_dir=None):
+    output_dir = resolve_dir(output_dir, OUTPUT_DIR)
+
     try:
-        output_path = OUTPUT_DIR / output_filename
+        output_path = output_dir / output_filename
 
         if valid_pdf(output_path):
             print(
@@ -441,7 +460,8 @@ async def process_tab(page, pdf_path, replace_values, output_filename):
         return await download_pdf(
             page,
             pdf_path,
-            output_filename
+            output_filename,
+            output_dir
         )
 
     except Exception as e:
@@ -459,8 +479,10 @@ async def process_tab(page, pdf_path, replace_values, output_filename):
 replace_values_on_page = replace_values
 
 
-async def main(replacement_values):
-    pdf_files = list_input_pdfs()
+async def main(replacement_values, input_dir=None, output_dir=None):
+    input_dir = resolve_dir(input_dir, INPUT_DIR)
+    output_dir = resolve_dir(output_dir, OUTPUT_DIR)
+    pdf_files = list_input_pdfs(input_dir)
 
     if not pdf_files:
         print(
@@ -473,7 +495,7 @@ async def main(replacement_values):
             "total": 0,
             "success": 0,
             "failed": [],
-            "outputs": [path.name for path in list_output_pdfs()]
+            "outputs": [path.name for path in list_output_pdfs(output_dir)]
         }
 
     reserved_names = set()
@@ -483,7 +505,8 @@ async def main(replacement_values):
         for pdf_path in pdf_files:
             output_names[pdf_path] = get_output_filename(
                 replacement_values,
-                reserved_names
+                reserved_names,
+                output_dir
             )
 
     except ValueError as e:
@@ -494,7 +517,7 @@ async def main(replacement_values):
             "total": len(pdf_files),
             "success": 0,
             "failed": [path.name for path in pdf_files],
-            "outputs": [path.name for path in list_output_pdfs()]
+            "outputs": [path.name for path in list_output_pdfs(output_dir)]
         }
 
     print(f"Found {len(pdf_files)} PDF files", flush=True)
@@ -531,7 +554,8 @@ async def main(replacement_values):
                     page,
                     pdf_path,
                     replacement_values,
-                    output_names[pdf_path]
+                    output_names[pdf_path],
+                    output_dir
                 )
 
         results = await asyncio.gather(
@@ -556,7 +580,7 @@ async def main(replacement_values):
 
         await browser.close()
 
-        outputs = [path.name for path in list_output_pdfs()]
+        outputs = [path.name for path in list_output_pdfs(output_dir)]
 
         return {
             "ok": sum(successes) == len(pdf_files),
@@ -572,13 +596,13 @@ async def main(replacement_values):
         }
 
 
-def run_job(replacement_values, clear_output=False):
+def run_job(replacement_values, clear_output=False, input_dir=None, output_dir=None):
     values = finalize_replacement_values(replacement_values)
 
     if clear_output:
-        clear_output_pdfs()
+        clear_output_pdfs(output_dir)
 
-    return asyncio.run(main(values))
+    return asyncio.run(main(values, input_dir, output_dir))
 
 
 def run():

@@ -41,6 +41,62 @@ body {
     border-bottom: 1px dashed var(--line);
 }
 
+.mast-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: baseline;
+}
+
+.user-chip {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.user-chip a {
+    margin-left: 10px;
+    color: var(--stamp);
+}
+
+.google-btn {
+    display: inline-block;
+    margin-top: 28px;
+    padding: 12px 18px;
+    background: var(--stamp);
+    color: var(--stamp-ink);
+    text-decoration: none;
+}
+
+.login-error {
+    margin-top: 22px;
+}
+
+.upload {
+    display: grid;
+    gap: 10px;
+    margin-top: 28px;
+}
+
+.upload-label {
+    font-weight: 600;
+}
+
+.upload input[type="file"] {
+    width: 100%;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 2px solid var(--ink);
+    background: transparent;
+    font: inherit;
+}
+
+.upload-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
 .kicker {
     margin: 0 0 8px;
     color: var(--stamp);
@@ -141,7 +197,7 @@ input:focus {
     color: var(--warn);
 }
 
-button, .zip, .file-list a {
+button, .download-all, .file-list a {
     font: inherit;
 }
 
@@ -159,7 +215,7 @@ button:disabled {
     cursor: wait;
 }
 
-button:focus-visible, .zip:focus-visible, .file-list a:focus-visible, input:focus-visible {
+button:focus-visible, .download-all:focus-visible, .clear-output:focus-visible, .google-btn:focus-visible, .file-list a:focus-visible, input:focus-visible {
     outline: 2px solid var(--stamp);
     outline-offset: 3px;
 }
@@ -196,8 +252,29 @@ button:focus-visible, .zip:focus-visible, .file-list a:focus-visible, input:focu
     white-space: pre-wrap;
 }
 
-.zip {
+.tray-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.download-all, .clear-output {
+    padding: 8px 12px;
+    border: 1px solid var(--stamp);
+    background: transparent;
     color: var(--stamp);
+    cursor: pointer;
+}
+
+.clear-output {
+    border-color: var(--warn);
+    color: var(--warn);
+}
+
+.tray-note {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 14px;
 }
 
 .file-list {

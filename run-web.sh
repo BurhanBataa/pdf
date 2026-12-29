@@ -8,6 +8,12 @@ export LANG="${LANG:-C.UTF-8}"
 export LC_ALL="${LC_ALL:-C.UTF-8}"
 export PLAYWRIGHT_BROWSERS_PATH="$(pwd)/.playwright"
 
+if [ -f .env ]; then
+    set -a
+    . ./.env
+    set +a
+fi
+
 if [ -x ".venv/bin/python" ]; then
     PYTHON=".venv/bin/python"
 elif command -v python3 >/dev/null 2>&1; then

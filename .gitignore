@@ -2,5 +2,7 @@
 .playwright/
 output/
 input/
+work/
+.env
 __pycache__/
 *.pyc

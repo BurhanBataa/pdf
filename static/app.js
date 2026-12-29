@@ -9,24 +9,49 @@ const logBox = document.getElementById("log");
 const tray = document.getElementById("tray");
 const fileList = document.getElementById("file-list");
 const downloadAll = document.getElementById("download-all");
+const clearOutput = document.getElementById("clear-output");
+const trayNote = document.getElementById("tray-note");
 const findValue6 = document.getElementById("find-value6");
 const findNames = document.getElementById("find-names");
+const uploadBtn = document.getElementById("upload-btn");
+const uploadError = document.getElementById("upload-error");
+const pdfInput = document.getElementById("pdfs");
 
 let pollTimer = null;
+let currentOutputs = [];
 
-function showError(message) {
-    formError.hidden = !message;
-    formError.textContent = message || "";
+function showError(target, message) {
+    target.hidden = !message;
+    target.textContent = message || "";
 }
 
 function setRunning(isRunning) {
     startBtn.disabled = isRunning;
     document.getElementById("value6").disabled = isRunning;
     document.getElementById("names").disabled = isRunning;
+    uploadBtn.disabled = isRunning;
+    pdfInput.disabled = isRunning;
+    clearOutput.disabled = isRunning;
+}
+
+function downloadFile(name) {
+    const link = document.createElement("a");
+    link.href = "/download/" + encodeURIComponent(name);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
+function downloadAllFiles() {
+    currentOutputs.forEach((name, index) => {
+        window.setTimeout(() => downloadFile(name), index * 400);
+    });
 }
 
 function renderOutputs(files) {
     fileList.innerHTML = "";
+    currentOutputs = files.slice();
 
     if (!files.length) {
         tray.hidden = true;
@@ -35,6 +60,7 @@ function renderOutputs(files) {
 
     tray.hidden = false;
     downloadAll.hidden = files.length < 2;
+    trayNote.hidden = files.length < 2;
 
     for (const name of files) {
         const item = document.createElement("li");
@@ -43,6 +69,7 @@ function renderOutputs(files) {
 
         label.textContent = name;
         link.href = "/download/" + encodeURIComponent(name);
+        link.setAttribute("download", name);
         link.textContent = "Татах";
 
         item.append(label, link);
@@ -61,11 +88,17 @@ function applyStatus(data) {
         findNames.textContent = "FIND: " + findValues[1] + "  /  " + findValues[0];
     }
 
-    stock.textContent = "input хавтсанд " + data.input_count + " PDF байна.";
+    const names = data.input_files || [];
+    stock.textContent = data.input_count
+        ? "input хавтсанд " + data.input_count + " PDF байна."
+        : "input хавтсанд PDF алга. Эхлээд файл оруулна уу.";
+
+    if (names.length) {
+        stock.textContent += " " + names.join(", ");
+    }
 
     if (data.status === "running") {
         progress.hidden = false;
-        tray.hidden = true;
         progressTitle.textContent = "Ажиллаж байна";
         setRunning(true);
     }
@@ -90,16 +123,27 @@ function applyStatus(data) {
             : "Алдаа гарлаа";
 
         if (data.error) {
-            showError(data.error);
+            showError(formError, data.error);
         }
 
-        renderOutputs(data.outputs || []);
         stopPolling();
     }
+
+    if (data.status !== "running") {
+        setRunning(false);
+    }
+
+    renderOutputs(data.outputs || []);
 }
 
 async function refreshStatus() {
     const response = await fetch("/api/status");
+
+    if (response.status === 401) {
+        window.location.href = "/login";
+        return null;
+    }
+
     const data = await response.json();
     applyStatus(data);
     return data;
@@ -119,11 +163,68 @@ function stopPolling() {
     }
 }
 
+uploadBtn.addEventListener("click", async () => {
+    showError(uploadError, "");
+
+    if (!pdfInput.files.length) {
+        showError(uploadError, "PDF файл сонгоно уу.");
+        return;
+    }
+
+    const body = new FormData();
+    for (const file of pdfInput.files) {
+        body.append("pdfs", file);
+    }
+
+    uploadBtn.disabled = true;
+
+    try {
+        const response = await fetch("/api/upload", {
+            method: "POST",
+            body
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.ok) {
+            showError(uploadError, data.error || "Оруулж чадсангүй.");
+            return;
+        }
+
+        pdfInput.value = "";
+        await refreshStatus();
+    } catch (error) {
+        showError(uploadError, "Сервертэй холбогдож чадсангүй.");
+    } finally {
+        uploadBtn.disabled = false;
+    }
+});
+
+downloadAll.addEventListener("click", () => {
+    downloadAllFiles();
+});
+
+clearOutput.addEventListener("click", async () => {
+    showError(formError, "");
+
+    try {
+        const response = await fetch("/api/clear-output", { method: "POST" });
+        const data = await response.json();
+
+        if (!response.ok || !data.ok) {
+            showError(formError, data.error || "Output цэвэрлэж чадсангүй.");
+            return;
+        }
+
+        renderOutputs([]);
+        await refreshStatus();
+    } catch (error) {
+        showError(formError, "Сервертэй холбогдож чадсангүй.");
+    }
+});
+
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    showError("");
-    tray.hidden = true;
-    fileList.innerHTML = "";
+    showError(formError, "");
 
     const payload = {
         value6: document.getElementById("value6").value,
@@ -142,7 +243,7 @@ form.addEventListener("submit", async (event) => {
 
         if (!response.ok || !data.ok) {
             setRunning(false);
-            showError(data.error || "Эхлүүлж чадсангүй.");
+            showError(formError, data.error || "Эхлүүлж чадсангүй.");
             return;
         }
 
@@ -153,12 +254,12 @@ form.addEventListener("submit", async (event) => {
         await refreshStatus();
     } catch (error) {
         setRunning(false);
-        showError("Сервертэй холбогдож чадсангүй.");
+        showError(formError, "Сервертэй холбогдож чадсангүй.");
     }
 });
 
 refreshStatus().then((data) => {
-    if (data.status === "running") {
+    if (data && data.status === "running") {
         startPolling();
     }
 }).catch(() => {
