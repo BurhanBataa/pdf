@@ -261,6 +261,6 @@ def download_all():
 
 
 if __name__ == "__main__":
-    ireedui.INPUT_DIR.mkdir(exist_ok=True)
-    ireedui.OUTPUT_DIR.mkdir(exist_ok=True)
+    ireedui.ensure_writable_dir(ireedui.INPUT_DIR)
+    ireedui.ensure_writable_dir(ireedui.OUTPUT_DIR)
     app.run(host=HOST, port=PORT, threaded=True)

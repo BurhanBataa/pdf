@@ -118,6 +118,19 @@ def clear_output_pdfs():
         path.unlink(missing_ok=True)
 
 
+def ensure_writable_dir(path):
+    path.mkdir(exist_ok=True)
+    probe = path / ".write-test"
+
+    try:
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+    except OSError as e:
+        raise PermissionError(
+            f"Cannot write to {path}: {e}"
+        ) from e
+
+
 def valid_pdf(path):
     if not path.is_file() or path.stat().st_size == 0:
         return False
