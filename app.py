@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import base64
+import io
 import os
 import shutil
 import sys
@@ -8,7 +10,8 @@ from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 
-from authlib.integrations.flask_client import OAuth
+import pyotp
+import qrcode
 from dotenv import load_dotenv
 from flask import (
     Flask,
@@ -37,16 +40,6 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=SESSION_HOURS)
 app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
-
-oauth = OAuth(app)
-oauth.register(
-    name="google",
-    client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
-    client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
-    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-    client_kwargs={"scope": "openid email profile"}
-)
-
 
 class ThreadAwareStream:
     def __init__(self, default):
@@ -283,62 +276,71 @@ def login():
     session.clear()
     session["pending_user_id"] = user["id"]
     session["pending_started_at"] = time.time()
-    return redirect(url_for("auth_google"))
+    session.pop("pending_totp_secret", None)
+    return redirect(url_for("login_verify"))
 
 
-@app.get("/auth/google")
-def auth_google():
-    employee = pending_employee()
-    if not employee:
-        return redirect(url_for("login"))
-
-    if not os.environ.get("GOOGLE_CLIENT_ID") or not os.environ.get("GOOGLE_CLIENT_SECRET"):
-        return render_template(
-            "login.html",
-            email=employee["email"],
-            error="Google auth тохиргоо дутуу байна."
-        )
-
-    redirect_uri = url_for("auth_callback", _external=True)
-    return oauth.google.authorize_redirect(redirect_uri)
-
-
-@app.get("/auth/callback")
-def auth_callback():
-    employee = pending_employee()
-    if not employee:
-        return redirect(url_for("login"))
-
-    token = oauth.google.authorize_access_token()
-    info = token.get("userinfo") or {}
-    email = (info.get("email") or "").strip().lower()
-    google_id = info.get("sub")
-
-    if not email or not google_id:
-        return render_template(
-            "login.html",
-            email=employee["email"],
-            error="Google account мэдээлэл уншигдсангүй."
-        )
-
-    if email != employee["email"].lower():
-        session.clear()
-        return render_template(
-            "login.html",
-            error="Google account имэйл ажилтны имэйлтэй таарахгүй байна."
-        )
-
-    user = db.bind_google_account(
-        employee["id"],
-        google_id,
-        info.get("name") or employee["name"],
-        info.get("picture")
+def totp_qr_data(email, secret):
+    uri = pyotp.TOTP(secret).provisioning_uri(
+        name=email,
+        issuer_name="PDF Replace"
     )
+    image = qrcode.make(uri)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
 
+
+def finish_login(user_id):
+    db.touch_login(user_id)
     session.clear()
     session.permanent = True
-    session["user_id"] = user["id"]
+    session["user_id"] = user_id
     return redirect(url_for("index"))
+
+
+@app.route("/login/verify", methods=["GET", "POST"])
+def login_verify():
+    if current_user():
+        return redirect(url_for("index"))
+
+    employee = pending_employee()
+    if not employee:
+        return redirect(url_for("login"))
+
+    setup_mode = not employee.get("totp_enabled")
+    secret = employee.get("totp_secret")
+
+    if setup_mode:
+        secret = session.get("pending_totp_secret") or pyotp.random_base32()
+        session["pending_totp_secret"] = secret
+
+    if request.method == "GET":
+        return render_template(
+            "verify.html",
+            email=employee["email"],
+            setup_mode=setup_mode,
+            qr_data=totp_qr_data(employee["email"], secret) if setup_mode else None,
+            secret=secret if setup_mode else None
+        )
+
+    code = (request.form.get("code") or "").strip().replace(" ", "")
+    totp = pyotp.TOTP(secret or "")
+
+    if not secret or not totp.verify(code, valid_window=1):
+        return render_template(
+            "verify.html",
+            email=employee["email"],
+            setup_mode=setup_mode,
+            qr_data=totp_qr_data(employee["email"], secret) if setup_mode else None,
+            secret=secret if setup_mode else None,
+            error="Authenticator код буруу байна."
+        )
+
+    if setup_mode:
+        db.save_totp_secret(employee["id"], secret)
+
+    return finish_login(employee["id"])
 
 
 @app.get("/logout")

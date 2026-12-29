@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Authenticator · PDF Replace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=Fragment+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+    <main class="sheet">
+        <header class="mast">
+            <p class="kicker">Statement desk</p>
+            <h1>PDF Replace</h1>
+            {% if setup_mode %}
+            <p class="lede">Google Authenticator апп-аа нээгээд энэ QR-ийг нэг удаа уншуулна. Дараагийн нэвтрэлтэд зөвхөн 6 оронтой код хэрэгтэй.</p>
+            {% else %}
+            <p class="lede">Google Authenticator апп дээрх 6 оронтой кодыг оруулна.</p>
+            {% endif %}
+        </header>
+
+        {% if error %}
+        <p class="form-error login-error">{{ error }}</p>
+        {% endif %}
+
+        {% if setup_mode %}
+        <div class="qr-box">
+            <img src="data:image/png;base64,{{ qr_data }}" alt="Authenticator QR">
+            <p class="qr-secret">Гараар нэмэх түлхүүр: <span>{{ secret }}</span></p>
+        </div>
+        {% endif %}
+
+        <form class="login-form" method="post" action="/login/verify" autocomplete="one-time-code">
+            <label class="login-field">
+                Authenticator код
+                <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+            </label>
+            <button type="submit">{% if setup_mode %}Хадгалаад нэвтрэх{% else %}Баталгаажуулах{% endif %}</button>
+        </form>
+    </main>
+</body>
+</html>

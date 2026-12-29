@@ -86,6 +86,29 @@ body {
     margin-top: 22px;
 }
 
+.qr-box {
+    margin-top: 28px;
+}
+
+.qr-box img {
+    display: block;
+    width: 196px;
+    height: 196px;
+    border: 1px solid var(--line);
+    background: #fff;
+}
+
+.qr-secret {
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.qr-secret span {
+    font-family: "Fragment Mono", monospace;
+    color: var(--ink);
+}
+
 .upload {
     display: grid;
     gap: 10px;

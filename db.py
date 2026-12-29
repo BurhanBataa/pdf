@@ -44,6 +44,8 @@ def init_db():
                 """
             )
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE")
             cur.execute("ALTER TABLE users ALTER COLUMN google_id DROP NOT NULL")
 
 
@@ -60,7 +62,7 @@ def create_employee(email, password, name=None):
                 ON CONFLICT (email) DO UPDATE SET
                     password_hash = EXCLUDED.password_hash,
                     name = COALESCE(EXCLUDED.name, users.name)
-                RETURNING id, google_id, email, name, picture
+                RETURNING id, google_id, email, name, picture, totp_enabled
                 """,
                 (email, password_hash, name or email)
             )
@@ -74,7 +76,8 @@ def authenticate_employee(email, password):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
-                SELECT id, google_id, email, password_hash, name, picture
+                SELECT id, google_id, email, password_hash, name, picture,
+                       totp_secret, totp_enabled
                 FROM users
                 WHERE email = %s
                 """,
@@ -93,23 +96,31 @@ def authenticate_employee(email, password):
     return user
 
 
-def bind_google_account(user_id, google_id, name, picture):
+def save_totp_secret(user_id, secret):
     with get_conn() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
                 UPDATE users
-                SET google_id = %s,
-                    name = COALESCE(%s, name),
-                    picture = %s,
+                SET totp_secret = %s,
+                    totp_enabled = TRUE,
                     last_login_at = NOW()
                 WHERE id = %s
-                RETURNING id, google_id, email, name, picture
+                RETURNING id, google_id, email, name, picture, totp_secret, totp_enabled
                 """,
-                (google_id, name, picture, user_id)
+                (secret, user_id)
             )
             row = cur.fetchone()
             return dict(row) if row else None
+
+
+def touch_login(user_id):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET last_login_at = NOW() WHERE id = %s",
+                (user_id,)
+            )
 
 
 def get_user(user_id):
@@ -117,7 +128,7 @@ def get_user(user_id):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
-                SELECT id, google_id, email, name, picture
+                SELECT id, google_id, email, name, picture, totp_secret, totp_enabled
                 FROM users
                 WHERE id = %s
                 """,
