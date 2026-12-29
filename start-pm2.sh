@@ -10,6 +10,12 @@ fi
 
 chmod +x run-web.sh
 
+export PLAYWRIGHT_BROWSERS_PATH="$(pwd)/.playwright"
+
+if [ -x ".venv/bin/playwright" ]; then
+    .venv/bin/playwright install chromium
+fi
+
 if pm2 describe pdf-replace >/dev/null 2>&1; then
     pm2 restart pdf-replace --update-env
 else

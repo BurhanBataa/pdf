@@ -5,6 +5,9 @@ module.exports = {
             script: "./run-web.sh",
             interpreter: "bash",
             cwd: __dirname,
+            env: {
+                PLAYWRIGHT_BROWSERS_PATH: __dirname + "/.playwright"
+            },
             instances: 1,
             exec_mode: "fork",
             autorestart: true,

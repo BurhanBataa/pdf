@@ -1,4 +1,6 @@
 .venv/
+.playwright/
 output/
+input/
 __pycache__/
 *.pyc

@@ -20,8 +20,10 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 echo "Installing Playwright Chromium and Linux libraries..."
+export PLAYWRIGHT_BROWSERS_PATH="$(pwd)/.playwright"
 $SUDO .venv/bin/playwright install-deps chromium
 .venv/bin/playwright install chromium
+chmod -R a+rX .playwright
 
 chmod +x ireedui.sh ireedui.py setup-ubuntu.sh run-web.sh start-pm2.sh app.py
 

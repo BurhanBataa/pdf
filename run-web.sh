@@ -6,6 +6,7 @@ cd "$(cd "$(dirname "$0")" && pwd)"
 export PYTHONIOENCODING=utf-8
 export LANG="${LANG:-C.UTF-8}"
 export LC_ALL="${LC_ALL:-C.UTF-8}"
+export PLAYWRIGHT_BROWSERS_PATH="$(pwd)/.playwright"
 
 if [ -x ".venv/bin/python" ]; then
     PYTHON=".venv/bin/python"
