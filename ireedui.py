@@ -1,5 +1,6 @@
-
+#!/usr/bin/env python3
 from builtins import print
+import os
 import sys
 import asyncio
 import time
@@ -8,24 +9,29 @@ from pathlib import Path
 import shlex
 from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError
 
-if sys.stdout.encoding.lower().replace("-", "") != "utf8":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+stdout_encoding = (sys.stdout.encoding or "").lower().replace("-", "")
+if stdout_encoding != "utf8":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 BASE_DIR = Path(__file__).resolve().parent
 INPUT_DIR = BASE_DIR / "input"
 OUTPUT_DIR = BASE_DIR / "output"
+INPUT_DIR.mkdir(exist_ok=True)
 OUTPUT_DIR.mkdir(exist_ok=True)
 
 URL = "https://pdftextreplace.com"
 
 # FIND утгуудыг зөвхөн ЭНД тохируулна
 FIND_VALUES = [
-    "БАТЗОРИГ",
-    "АРИУНЖАРГАЛ",
-    "batzorig",
-    "ariunjargal",
-    "airi",
-    "140005005025123360"
+    "value1",
+    "value2",
+    "value3",
+    "value4",
+    "value5",
+    "value6"
 ]
 
 # Файлын нэрийн тохиргоо
@@ -39,6 +45,20 @@ REPLACE_CHECK_MS = 3000
 PREPARING_TIMEOUT_MS = 60000
 DOWNLOAD_EVENT_WAIT_MS = 1200
 POLL_MS = 100
+
+
+def chromium_launch_options():
+    options = {"headless": True}
+
+    if sys.platform.startswith("linux"):
+        args = ["--disable-dev-shm-usage"]
+
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            args.append("--no-sandbox")
+
+        options["args"] = args
+
+    return options
 
 
 def transliterate_mn(text):
@@ -421,7 +441,7 @@ async def main(replacement_values):
         )
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
+        browser = await p.chromium.launch(**chromium_launch_options())
 
         context = await browser.new_context(
             accept_downloads=True
