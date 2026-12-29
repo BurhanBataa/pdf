@@ -26,12 +26,12 @@ URL = "https://pdftextreplace.com"
 
 # FIND утгуудыг зөвхөн ЭНД тохируулна
 FIND_VALUES = [
-    "value1",
-    "value2",
-    "value3",
-    "value4",
-    "value5",
-    "value6"
+    "БАТЗОРИГ",
+    "АРИУНЖАРГАЛ",
+    "batzorig",
+    "ariunjargal",
+    "airi",
+    "140005005025123360"
 ]
 
 # Файлын нэрийн тохиргоо
